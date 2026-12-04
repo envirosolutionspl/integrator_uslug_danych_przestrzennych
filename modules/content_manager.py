@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 /***************************************************************************
  * Integrator Uslug Danych Przestrzennych                                  *
@@ -13,21 +12,21 @@
  *       git sha              : $Format:%H$                                *
  ***************************************************************************/
 """
-from typing import Dict, List
 
-from qgis.PyQt.QtWidgets import QProgressDialog, QDialog
-from qgis.PyQt.QtCore import Qt, QObject, QEventLoop
+from qgis.PyQt.QtCore import QEventLoop, QObject, Qt
+from qgis.PyQt.QtWidgets import QDialog, QProgressDialog
 
 from .. import PLUGIN_NAME as plugin_name
-from ..modules.country_urls_fetcher import CountryUrlsFetcher
-from ..modules.add_service import AddOGCService
-from ..integrator_uslug_danych_przestrzennych_dialog_which_layers import ChooseLayersDialog
-from ..utils import QtCompat, MessageUtils
 from ..constants import SERVICE_TYPES
+from ..integrator_uslug_danych_przestrzennych_dialog_which_layers import (
+    ChooseLayersDialog,
+)
+from ..modules.add_service import AddOGCService
+from ..modules.country_urls_fetcher import CountryUrlsFetcher
+from ..utils import MessageUtils, QtCompat
 
 
 class ContentManager(QObject):
-
     def __init__(self, dialog_parent):
         super().__init__()
         self.dialog_parent = dialog_parent
@@ -35,58 +34,77 @@ class ContentManager(QObject):
         self.qt_compat = QtCompat()
         # Sekcja API
         self.country_urls_fetcher = CountryUrlsFetcher()
-        self.country_services_cache: List[Dict[str, str]] = []
+        self.country_services_cache: list[dict[str, str]] = []
 
     def getCountryServicesCache(self):
         """Zwraca listę z usługami na poziomie krajowym"""
         return self.country_services_cache
 
-    def getCountryUrlsByServiceType(self, service_type: str) -> List[Dict[str, str]]:
-        """Zwraca listę z usługami na poziomie krajowym, według wybranego typu usługi"""
+    def getCountryUrlsByServiceType(
+        self, service_type: str
+    ) -> list[dict[str, str]]:
+        """
+        Zwraca listę z usługami na poziomie krajowym,
+        według wybranego typu usługi
+        """
         normalized_type = service_type.strip().upper()
-        return [row for row in self.country_services_cache if row.get('service_type') == normalized_type]
+        return [
+            row
+            for row in self.country_services_cache
+            if row.get("service_type") == normalized_type
+        ]
 
     def servicesCacheInit(self) -> bool:
-        (
-            'Pobieranie danych krajowych z API. Pobiera tylko gdy cache jest pusty. Zwraca False, '
-            'gdy cache jest dalej pusty.'
-        )
+        "Pobieranie danych krajowych z API. Pobiera tylko gdy cache"
+        "jest pusty. Zwraca False, gdy cache jest dalej pusty."
         # Próba pobrania danych z serwera API
         if len(self.country_services_cache) == 0:
             self.country_services_cache = []
             for service_type in SERVICE_TYPES:
                 self.country_services_cache.extend(
-                    self.country_urls_fetcher.fetchCountryUrls('PL', service_type.upper())
+                    self.country_urls_fetcher.fetchCountryUrls(
+                        "PL", service_type.upper()
+                    )
                 )
             if len(self.country_services_cache) > 0:
                 MessageUtils.logInfo(
                     f"Pobrano dane o usługach z zewnętrznego API. "
-                    f"Ilość dostępnych usług na dzień dzisiejszy to: {len(self.country_services_cache)}"
+                    "Ilość dostępnych usług na dzień dzisiejszy "
+                    f"to: {len(self.country_services_cache)}"
                 )
                 return True
             return False
         return True
 
-    def addServiceFromSelection(self, table_proxy_model, selected_table_indexes, selected_service_type: str):
+    def addServiceFromSelection(
+        self,
+        table_proxy_model,
+        selected_table_indexes,
+        selected_service_type: str,
+    ):
         """Dodaje usługi do mapy według podanych: tabeli i zaznaczenia"""
         # Pobranie wyboru usług z tabeli
         selected_services = {}
         for index in selected_table_indexes:
             name_index = table_proxy_model.index(index.row(), 0)
             value_index = table_proxy_model.index(index.row(), 1)
-            selected_services[table_proxy_model.data(value_index)] = table_proxy_model.data(name_index)
+            selected_services[table_proxy_model.data(value_index)] = (
+                table_proxy_model.data(name_index)
+            )
 
         if not selected_services:
             MessageUtils.pushMessageBoxWarning(
                 self.dialog_parent,
-                'Ostrzeżenie',
-                'Nie wybrano żadnej usługi z listy.'
+                "Ostrzeżenie",
+                "Nie wybrano żadnej usługi z listy.",
             )
             return
 
         progress = self._createProgressWindow(len(selected_table_indexes))
 
-        if not self._createSkeletInMemory(selected_services, selected_service_type, progress):
+        if not self._createSkeletInMemory(
+            selected_services, selected_service_type, progress
+        ):
             progress.deleteLater()
             return
 
@@ -105,17 +123,19 @@ class ContentManager(QObject):
         if successfully_add:
             MessageUtils.pushMessageBoxInfo(
                 self.dialog_parent,
-                'Informacja',
-                '\n'.join(
-                    f'Dodano usługę {value} - ilość warstw: '
-                    f'{len(selected_layers.get(key, []))}'
+                "Informacja",
+                "\n".join(
+                    f"Dodano usługę {value} - ilość warstw: "
+                    f"{len(selected_layers.get(key, []))}"
                     if len(selected_layers.get(key, []))
-                    else f'Nie dodano usługi {value}'
+                    else f"Nie dodano usługi {value}"
                     for key, value in selected_services.items()
-                )
+                ),
             )
         else:
-            MessageUtils.pushMessageBoxInfo(self.dialog_parent, 'Informacja', 'Nie dodano żadnych usług')
+            MessageUtils.pushMessageBoxInfo(
+                self.dialog_parent, "Informacja", "Nie dodano żadnych usług"
+            )
 
         progress.deleteLater()
 
@@ -123,24 +143,33 @@ class ContentManager(QObject):
         # Utworzenie okna progresu
         progress = QProgressDialog(
             "Pobieranie i dodawanie usług. Proces może potrwać kilka minut..",
-            "Anuluj", 0, selected_services_count+1, self.dialog_parent)
+            "Anuluj",
+            0,
+            selected_services_count + 1,
+            self.dialog_parent,
+        )
         self._appendDefaultProgressDialogSettings(progress)
         progress.show()
         return progress
 
-    def _createSkeletInMemory(self, selected_services, selected_service_type, progress):
+    def _createSkeletInMemory(
+        self, selected_services, selected_service_type, progress
+    ):
         # Utworzenie szkieletu warstw w pamięci
         loop = QEventLoop(self.dialog_parent)
         for url, name in selected_services.items():
-            downloaded = self.ogc_service.downloadServices(name, url, selected_service_type)
+            downloaded = self.ogc_service.downloadServices(
+                name, url, selected_service_type
+            )
             if not downloaded:
                 MessageUtils.pushMessageBoxWarning(
                     self.dialog_parent,
-                    'Nie udało się pobrać usługi',
-                    f'Usługa „{name}” nie odpowiedziała poprawnie i została pominięta.',
+                    "Nie udało się pobrać usługi",
+                    f"Usługa „{name}” nie odpowiedziała "
+                    "poprawnie i została pominięta.",
                 )
             if progress.value() < progress.maximum():
-                progress.setValue(progress.value()+1)
+                progress.setValue(progress.value() + 1)
                 loop.processEvents()
             if progress.wasCanceled():
                 self.ogc_service.clearCache()
@@ -151,16 +180,19 @@ class ContentManager(QObject):
         # Zebranie wszystkich warstw dostarczanych przez konkretne OGC
         selected_layers = {}
         for url, name in selected_services.items():
-            available_layers = self.ogc_service.getDownloadedLayerDescriptions(url)
+            available_layers = self.ogc_service.getDownloadedLayerDescriptions(
+                url
+            )
 
             if len(available_layers) < 2:
                 selected_layers[url] = [
-                    layer_description['id']
-                    for layer_description in available_layers
+                    layer_desc["id"] for layer_desc in available_layers
                 ]
                 continue
 
-            selected_layer_ids = self._chooseLayerFromOgc(name, available_layers)
+            selected_layer_ids = self._chooseLayerFromOgc(
+                name, available_layers
+            )
             if selected_layer_ids is None:
                 return None
 
@@ -169,10 +201,13 @@ class ContentManager(QObject):
         return selected_layers
 
     def _chooseLayerFromOgc(self, name, available_layers):
-        # Uruchomienie okna dialogowego pozwalającego na wybór warstw konkretnej usługi OGC
-        dialog = ChooseLayersDialog(name, available_layers, parent=self.dialog_parent)
+        # Uruchomienie okna dialogowego pozwalającego
+        # na wybór warstw konkretnej usługi OGC
+        dialog = ChooseLayersDialog(
+            name, available_layers, parent=self.dialog_parent
+        )
         result = dialog.exec()
-        accepted = self.qt_compat.getEnum(QDialog, 'DialogCode', 'Accepted')
+        accepted = self.qt_compat.getEnum(QDialog, "DialogCode", "Accepted")
         if result != accepted:
             return None
         return dialog.getSelectedLayerIds()
@@ -183,14 +218,18 @@ class ContentManager(QObject):
         def _cancelProgressDialog():
             """Obsługuje przycik Anuluj"""
             self.ogc_service.cancelTasks()  # wysyła sygnał do klasy dodającej
-            progress_dialog.setLabelText("Przerywanie operacji. Proszę czekać...")
+            progress_dialog.setLabelText(
+                "Przerywanie operacji. Proszę czekać..."
+            )
             progress_dialog.show()  # zapobiega chowaniu się okna
 
         progress_dialog.canceled.connect(_cancelProgressDialog)
 
         progress_dialog.setWindowTitle(plugin_name)
-        progress_dialog.setWindowModality(self.qt_compat.getEnum(Qt, 'WindowModality', 'WindowModal'))
+        progress_dialog.setWindowModality(
+            self.qt_compat.getEnum(Qt, "WindowModality", "WindowModal")
+        )
         progress_dialog.setAutoClose(False)
         progress_dialog.setAutoReset(False)
-        progress_dialog.setMinimumDuration(0)   # natychmiast pokaż
+        progress_dialog.setMinimumDuration(0)  # natychmiast pokaż
         progress_dialog.setCancelButtonText("Anuluj")
