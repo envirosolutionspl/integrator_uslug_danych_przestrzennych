@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 /***************************************************************************
  * Integrator Uslug Danych Przestrzennych                                  *
@@ -24,20 +23,22 @@
  Ten skrypt dodaje wtyczkę do paska narzędziowego.
 """
 
-from qgis.PyQt.QtCore import QCoreApplication, QSettings, QTranslator, Qt
+import os.path
+
+from qgis.core import Qgis, QgsSettings
+from qgis.PyQt.QtCore import QCoreApplication, QSettings, Qt, QTranslator
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar
-from qgis.core import Qgis, QgsSettings
-
-from .integrator_uslug_danych_przestrzennych_dialog import IntegratorUslugPrzestrzennychDialog
-from .utils import QtCompat
-from .qgis_feed import EnviroFeedManager
-from .qgis_feed_dialog import QgisFeedDialog
-from .constants import DOCK_START_MAX_RATIO, DOCK_START_WIDTH
-import os.path
 
 from . import PLUGIN_NAME as plugin_name
 from . import PLUGIN_VERSION as plugin_version
+from .constants import DOCK_START_MAX_RATIO, DOCK_START_WIDTH
+from .integrator_uslug_danych_przestrzennych_dialog import (
+    IntegratorUslugPrzestrzennychDialog,
+)
+from .qgis_feed import EnviroFeedManager
+from .qgis_feed_dialog import QgisFeedDialog
+from .utils import QtCompat
 
 
 class IntegratorUslugPrzestrzennych:
@@ -55,8 +56,12 @@ class IntegratorUslugPrzestrzennych:
         self.feed_manager = None
         self.setupFeed()
 
-        locale = QSettings().value('locale/userLocale')[0:2]
-        locale_path = os.path.join(self.plugin_dir, 'i18n', 'IntegratorUslugPrzestrzennych_{}.qm'.format(locale))
+        locale = QSettings().value("locale/userLocale")[0:2]
+        locale_path = os.path.join(
+            self.plugin_dir,
+            "i18n",
+            f"IntegratorUslugPrzestrzennych_{locale}.qm",
+        )
 
         if os.path.exists(locale_path):
             self.translator = QTranslator()
@@ -64,22 +69,28 @@ class IntegratorUslugPrzestrzennych:
             QCoreApplication.installTranslator(self.translator)
 
         self.actions = []
-        self.menu = self.tr(u'&EnviroSolutions')
+        self.menu = self.tr("&EnviroSolutions")
 
-        self.toolbar = self.iface.mainWindow().findChild(QToolBar, 'EnviroSolutions')
+        self.toolbar = self.iface.mainWindow().findChild(
+            QToolBar, "EnviroSolutions"
+        )
         if not self.toolbar:
-            self.toolbar = self.iface.addToolBar(u'EnviroSolutions')
-            self.toolbar.setObjectName(u'EnviroSolutions')
+            self.toolbar = self.iface.addToolBar("EnviroSolutions")
+            self.toolbar.setObjectName("EnviroSolutions")
 
     def setupFeed(self) -> None:
         if Qgis.QGIS_VERSION_INT < 31000:
             return
 
-        self.feed_manager = EnviroFeedManager(self.iface, plugin_name, QgisFeedDialog)
+        self.feed_manager = EnviroFeedManager(
+            self.iface, plugin_name, QgisFeedDialog
+        )
         self.feed_manager.start()
 
     def tr(self, message):
-        return QCoreApplication.translate('IntegratorUslugPrzestrzennych', message)
+        return QCoreApplication.translate(
+            "IntegratorUslugPrzestrzennych", message
+        )
 
     def addAction(
         self,
@@ -117,7 +128,7 @@ class IntegratorUslugPrzestrzennych:
         self.dlg = IntegratorUslugPrzestrzennychDialog()
         self.dlg.setupDialog(plugin_name, plugin_version)
 
-        icon_path = os.path.join(self.plugin_dir, 'images', 'icon.svg')
+        icon_path = os.path.join(self.plugin_dir, "images", "icon.svg")
         self.addAction(
             icon_path,
             text=self.tr(plugin_name),
@@ -131,21 +142,30 @@ class IntegratorUslugPrzestrzennych:
             self.feed_manager = None
 
         for action in self.actions:
-            self.iface.removePluginMenu(self.tr(u'&EnviroSolutions'), action)
+            self.iface.removePluginMenu(self.tr("&EnviroSolutions"), action)
             self.toolbar.removeAction(action)
         self.iface.removeDockWidget(self.dlg)
 
     def run(self):
-        """Pokazuje panel wtyczki - przy pierwszym uruchomieniu dokuje go po prawej stronie okna QGIS."""
+        """
+        Pokazuje panel wtyczki - przy pierwszym uruchomieniu
+        dokuje go po prawej stronie okna QGIS.
+        """
         main_window = self.iface.mainWindow()
         first_dock = self.dlg.parentWidget() is not main_window
         if first_dock:
-            right_area = QtCompat.getEnum(Qt, 'DockWidgetArea', 'RightDockWidgetArea')
+            right_area = QtCompat.getEnum(
+                Qt, "DockWidgetArea", "RightDockWidgetArea"
+            )
             self.iface.addDockWidget(right_area, self.dlg)
         self.dlg.show()
         self.dlg.raise_()
         if first_dock:
-            # szerokość startowa - nie więcej niż część okna QGIS, żeby na małym ekranie nie zabrać mapy
-            width = min(DOCK_START_WIDTH, int(main_window.width() * DOCK_START_MAX_RATIO))
-            horizontal = QtCompat.getEnum(Qt, 'Orientation', 'Horizontal')
+            # szerokość startowa - nie więcej niż część okna
+            # QGIS, żeby na małym ekranie nie zabrać mapy
+            width = min(
+                DOCK_START_WIDTH,
+                int(main_window.width() * DOCK_START_MAX_RATIO),
+            )
+            horizontal = QtCompat.getEnum(Qt, "Orientation", "Horizontal")
             main_window.resizeDocks([self.dlg], [width], horizontal)
