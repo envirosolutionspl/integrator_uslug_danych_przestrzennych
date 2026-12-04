@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 /***************************************************************************
  * Integrator Uslug Danych Przestrzennych                                  *
@@ -13,28 +12,39 @@
  *       git sha              : $Format:%H$                                *
  ***************************************************************************/
 """
-from typing import Callable
+
 import json
 import os
-import time
-from functools import partial
-import requests
 import ssl
-import urllib3
+import time
+from collections.abc import Callable
+from functools import partial
 
+import requests
+import urllib3
 from qgis.core import (
     Qgis,
+    QgsApplication,
+    QgsBlockingNetworkRequest,
     QgsMessageLog,
     QgsNetworkAccessManager,
-    QgsBlockingNetworkRequest,
     QgsTask,
-    QgsApplication,
 )
-
-from qgis.PyQt.QtWidgets import QMessageBox, QWidget
+from qgis.PyQt.QtCore import (
+    QT_VERSION_STR,
+    QEventLoop,
+    Qt,
+    QTimer,
+    QUrl,
+    QUrlQuery,
+)
 from qgis.PyQt.QtGui import QIcon, QPalette, QPixmap
-from qgis.PyQt.QtCore import Qt, QUrl, QUrlQuery, QEventLoop, QTimer, QT_VERSION_STR
-from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest, QNetworkAccessManager
+from qgis.PyQt.QtNetwork import (
+    QNetworkAccessManager,
+    QNetworkReply,
+    QNetworkRequest,
+)
+from qgis.PyQt.QtWidgets import QMessageBox, QWidget
 
 try:
     if urllib3.__version__.startswith("1."):
@@ -51,63 +61,74 @@ except ImportError:
     create_urllib3_context = None
 
 from . import PLUGIN_NAME
-
 from .constants import (
-    ENCODING_SYSTEM,
-    TIMEOUT_MS,
-    QT_VER,
     CANCEL_CHECK_MS,
-    HTTP_ERROR_THRESHOLD,
-    NETWORK_ATTRS,
-    ERR_TIMEOUT,
-    ERR_NONE,
-    ERR_CANCELED,
-    REDIRECT_POLICY_NAME,
-    REDIRECT_POLICY_NO_LESS_SAFE,
+    CONNECTION_HEADER,
     DEFAULT_REDIRECT_POLICY,
+    ENCODING_SYSTEM,
+    ERR_CANCELED,
+    ERR_NONE,
+    ERR_TIMEOUT,
+    HTTP_ERROR_THRESHOLD,
     MAX_ATTEMPTS,
-    MSG_FILE_WRITE_ERROR,
     MSG_DOWNLOAD_CANCELED,
     MSG_EMPTY_CONTENT,
-    MSG_JSON_DECODE_ERROR,
+    MSG_FILE_WRITE_ERROR,
     MSG_HTTP_ERROR,
-    MSG_TIMEOUT,
+    MSG_JSON_DECODE_ERROR,
     MSG_NETWORK_ERROR,
+    MSG_TIMEOUT,
+    NETWORK_ATTRS,
+    QT_VER,
+    REDIRECT_POLICY_NAME,
+    REDIRECT_POLICY_NO_LESS_SAFE,
+    TIMEOUT_MS,
     USER_AGENT_HEADER,
-    CONNECTION_HEADER,
 )
 
 
 class QtCompat:
     @staticmethod
     def getEnum(parent, enum_class, value):
-        """Rozwiązanie enumu Qt - próbuje najpierw scoped enum Qt6, a potem Qt5."""
+        """
+        Rozwiązanie enumu Qt - próbuje najpierw scoped enum Qt6, a potem Qt5.
+        """
         scoped = getattr(parent, enum_class, None)
         if scoped is not None:
             return getattr(scoped, value)
         return getattr(parent, value)
 
     @staticmethod
-    def getMessageBoxIcon(icon='Information'):
+    def getMessageBoxIcon(icon="Information"):
         """Zwraca ikonę QMessageBox (Qt5/Qt6 compatible)."""
         from qgis.PyQt.QtWidgets import QMessageBox
-        return QtCompat.getEnum(QMessageBox, 'Icon', icon)
+
+        return QtCompat.getEnum(QMessageBox, "Icon", icon)
 
 
 class SingleTaskManager:
     """
-    Klasa obsługująca z założenia maksymalnie jeden aktywny poboczny wątek. Zapobiega podwójnemu wywołaniu zadania.
+    Klasa obsługująca z założenia maksymalnie jeden aktywny
+    poboczny wątek. Zapobiega podwójnemu wywołaniu zadania.
     """
 
-    def __init__(self, main_func: Callable = None, on_finish_func: Callable = None, task_name: str = 'processing'):
+    def __init__(
+        self,
+        main_func: Callable = None,
+        on_finish_func: Callable = None,
+        task_name: str = "processing",
+    ):
         """
-        :param main_func: Funkcja zadania, która zostanie wyzwolona w poleceniu run()
+        :param main_func: Funkcja zadania, która
+        zostanie wyzwolona w poleceniu run()
         :type nazwa_pliku: function
 
-        :param on_finish_func: Funkcja, która zostanie wyzwolona po zakończeniu głównego zadania
+        :param on_finish_func: Funkcja, która zostanie
+        wyzwolona po zakończeniu głównego zadania
         :type nazwa_pliku: function
 
-        :param task_name: Nazwa procesu w tle, czasem może wyświetlić się w pasku, więc warto zadeklarować
+        :param task_name: Nazwa procesu w tle, czasem
+        może wyświetlić się w pasku, więc warto zadeklarować
         :type task_name: str
         """
         self.task_name = task_name
@@ -116,12 +137,12 @@ class SingleTaskManager:
         self.on_finish_func = on_finish_func
 
     def _task_func(self, task):
-        """ Opakowanie dla funkcji wzbogacone o parametr 'task' """
+        """Opakowanie dla funkcji wzbogacone o parametr 'task'"""
         if self.task_func is not None:
             self.task_func()
 
     def _on_finish_func(self, exception, value=None):
-        """ Opakowanie dla funkcji wzbogacone o parametry 'exceptio' """
+        """Opakowanie dla funkcji wzbogacone o parametry 'exceptio'"""
         if self.on_finish_func is not None:
             self.on_finish_func()
 
@@ -129,10 +150,12 @@ class SingleTaskManager:
         """
         Podpina funkcję, która będzie uruchamiana w zadaniu.
 
-        :param main_func: Funkcja zadania, która zostanie wyzwolona w poleceniu run()
+        :param main_func: Funkcja zadania,
+        która zostanie wyzwolona w poleceniu run()
         :type nazwa_pliku: function
 
-        :returns: False, gdy funkcja jest w użyciu. True jeśli pomyślnie podmieniono.
+        :returns: False, gdy funkcja jest w użyciu.
+        True jeśli pomyślnie podmieniono.
         :rtype: bool
         """
         if self.isRunning():
@@ -144,10 +167,12 @@ class SingleTaskManager:
         """
         Podpina funkcję, która będzie uruchamiana w zadaniu.
 
-        :param on_finish_func: Funkcja, która zostanie wyzwolona po zakończeniu głównego zadania
+        :param on_finish_func: Funkcja, która zostanie
+        wyzwolona po zakończeniu głównego zadania
         :type nazwa_pliku: function
 
-        :returns: False, gdy funkcja jest w użyciu. True jeśli pomyślnie podmieniono.
+        :returns: False, gdy funkcja jest w użyciu.
+        True jeśli pomyślnie podmieniono.
         :rtype: bool
         """
 
@@ -156,27 +181,35 @@ class SingleTaskManager:
         self.on_finish_func = on_finish_func
         return True
 
-    def run(self, main_func: Callable = None, on_finish_func: Callable = None) -> bool:
+    def run(
+        self, main_func: Callable = None, on_finish_func: Callable = None
+    ) -> bool:
         """
         Rozpoczyna zadanie na podstawie ustawionych funkcji wykonawczych.
         Jeśli nie podano deklaracjifunkcji w parametrze,
         zostaną użyte te, które zostały wcześniej zadeklarowne.
 
-        :param main_func: Funkcja zadania, która zostanie wyzwolona w poleceniu run()
+        :param main_func: Funkcja zadania, która zostanie
+        wyzwolona w poleceniu run()
         :type nazwa_pliku: function
 
-        :param on_finish_func: Funkcja, która zostanie wyzwolona po zakończeniu głównego zadania
+        :param on_finish_func: Funkcja, która zostanie wyzwolona po
+        zakończeniu głównego zadania
         :type nazwa_pliku: function
 
-        :returns: False, gdy funkcja jest w użyciu lub nie została zadeklarowana. True jeśli pomyślnie uruchomiono.
+        :returns: False, gdy funkcja jest w użyciu
+        lub nie została zadeklarowana.
+        True jeśli pomyślnie uruchomiono.
         :rtype: bool
         """
         if self.isRunning():
             return False
 
         # Aktualizujemy podpięte funckje
-        self.task_func = main_func if main_func is not None else self.task_func
-        self.on_finish_func = on_finish_func if on_finish_func is not None else self.on_finish_func
+        if main_func is not None:
+            self.task_func = main_func
+        if on_finish_func is not None:
+            self.on_finish_func = on_finish_func
 
         if self.task_func is None:
             return False
@@ -196,162 +229,157 @@ class SingleTaskManager:
         :returns: True lub False.
         :rtype: bool
         """
-        if self.task_instance is not None and self.task_instance in QgsApplication.taskManager().tasks():
+        if (
+            self.task_instance is not None
+            and self.task_instance in QgsApplication.taskManager().tasks()
+        ):
             return True
         return False
 
 
 class MessageUtils:
-
     @staticmethod
     def pushMessageBoxInfo(parent, title: str, message: str) -> None:
         msg_box = QMessageBox(parent)
-        msg_box.setIcon(QtCompat.getMessageBoxIcon('Information'))
+        msg_box.setIcon(QtCompat.getMessageBoxIcon("Information"))
         msg_box.setWindowTitle(title)
         msg_box.setText(message)
-        msg_box.setStandardButtons(QtCompat.getEnum(QMessageBox, 'StandardButton', 'Ok'))
-        if hasattr(parent, 'plugin_icon'):
+        msg_box.setStandardButtons(
+            QtCompat.getEnum(QMessageBox, "StandardButton", "Ok")
+        )
+        if hasattr(parent, "plugin_icon"):
             msg_box.setWindowIcon(QIcon(parent.plugin_icon))
         msg_box.exec()
 
     @staticmethod
     def pushMessageBoxWarning(parent, title: str, message: str) -> None:
         msg_box = QMessageBox(parent)
-        msg_box.setIcon(QtCompat.getMessageBoxIcon('Warning'))
+        msg_box.setIcon(QtCompat.getMessageBoxIcon("Warning"))
         msg_box.setWindowTitle(title)
         msg_box.setText(message)
-        msg_box.setStandardButtons(QtCompat.getEnum(QMessageBox, 'StandardButton', 'Ok'))
-        if hasattr(parent, 'plugin_icon'):
+        msg_box.setStandardButtons(
+            QtCompat.getEnum(QMessageBox, "StandardButton", "Ok")
+        )
+        if hasattr(parent, "plugin_icon"):
             msg_box.setWindowIcon(QIcon(parent.plugin_icon))
         msg_box.exec()
 
     @staticmethod
     def pushMessageBoxCritical(parent, title: str, message: str) -> None:
         msg_box = QMessageBox(parent)
-        msg_box.setIcon(QtCompat.getMessageBoxIcon('Critical'))
+        msg_box.setIcon(QtCompat.getMessageBoxIcon("Critical"))
         msg_box.setWindowTitle(title)
         msg_box.setText(message)
-        msg_box.setStandardButtons(QtCompat.getEnum(QMessageBox, 'StandardButton', 'Ok'))
-        if hasattr(parent, 'plugin_icon'):
+        msg_box.setStandardButtons(
+            QtCompat.getEnum(QMessageBox, "StandardButton", "Ok")
+        )
+        if hasattr(parent, "plugin_icon"):
             msg_box.setWindowIcon(QIcon(parent.plugin_icon))
         msg_box.exec()
 
     @staticmethod
     def pushSuccess(iface, message: str) -> None:
-        success = QtCompat.enum(Qgis, 'MessageLevel', 'Success')
+        success = QtCompat.enum(Qgis, "MessageLevel", "Success")
         iface.messageBar().pushMessage(
-            "Sukces:",
-            message,
-            level=success,
-            duration=10
+            "Sukces:", message, level=success, duration=10
         )
 
     @staticmethod
     def pushInfo(iface, message: str) -> None:
-        info = QtCompat.getEnum(Qgis, 'MessageLevel', 'Info')
+        info = QtCompat.getEnum(Qgis, "MessageLevel", "Info")
         iface.messageBar().pushMessage(
-            "Informacja:",
-            message,
-            level=info,
-            duration=10
+            "Informacja:", message, level=info, duration=10
         )
 
     @staticmethod
     def pushWarning(iface, message: str) -> None:
-        warning = QtCompat.getEnum(Qgis, 'MessageLevel', 'Warning')
+        warning = QtCompat.getEnum(Qgis, "MessageLevel", "Warning")
         iface.messageBar().pushMessage(
-            "Ostrzeżenie:",
-            message,
-            level=warning,
-            duration=10
+            "Ostrzeżenie:", message, level=warning, duration=10
         )
 
     @staticmethod
     def pushCritical(iface, message: str) -> None:
-        critical = QtCompat.getEnum(Qgis, 'MessageLevel', 'Critical')
+        critical = QtCompat.getEnum(Qgis, "MessageLevel", "Critical")
         iface.messageBar().pushMessage(
-            "Błąd:",
-            message,
-            level=critical,
-            duration=10
+            "Błąd:", message, level=critical, duration=10
         )
 
     @staticmethod
     def logSuccess(message: str) -> None:
-        success = QtCompat.getEnum(Qgis, 'MessageLevel', 'Success')
-        QgsMessageLog.logMessage(
-            message,
-            tag=PLUGIN_NAME,
-            level=success
-        )
+        success = QtCompat.getEnum(Qgis, "MessageLevel", "Success")
+        QgsMessageLog.logMessage(message, tag=PLUGIN_NAME, level=success)
 
     @staticmethod
     def logInfo(message: str) -> None:
-        info = QtCompat.getEnum(Qgis, 'MessageLevel', 'Info')
-        QgsMessageLog.logMessage(
-            message,
-            tag=PLUGIN_NAME,
-            level=info
-        )
+        info = QtCompat.getEnum(Qgis, "MessageLevel", "Info")
+        QgsMessageLog.logMessage(message, tag=PLUGIN_NAME, level=info)
 
     @staticmethod
     def pushLogInfo(message: str) -> None:
-        info = QtCompat.getEnum(Qgis, 'MessageLevel', 'Info')
-        QgsMessageLog.logMessage(
-            message,
-            tag=PLUGIN_NAME,
-            level=info
-        )
+        info = QtCompat.getEnum(Qgis, "MessageLevel", "Info")
+        QgsMessageLog.logMessage(message, tag=PLUGIN_NAME, level=info)
 
     @staticmethod
     def pushLogWarning(message: str) -> None:
-        warning = QtCompat.getEnum(Qgis, 'MessageLevel', 'Warning')
-        QgsMessageLog.logMessage(
-            message,
-            tag=PLUGIN_NAME,
-            level=warning
-        )
+        warning = QtCompat.getEnum(Qgis, "MessageLevel", "Warning")
+        QgsMessageLog.logMessage(message, tag=PLUGIN_NAME, level=warning)
 
     @staticmethod
     def pushLogCritical(message: str) -> None:
-        critical = QtCompat.getEnum(Qgis, 'MessageLevel', 'Critical')
-        QgsMessageLog.logMessage(
-            message,
-            tag=PLUGIN_NAME,
-            level=critical
-        )
+        critical = QtCompat.getEnum(Qgis, "MessageLevel", "Critical")
+        QgsMessageLog.logMessage(message, tag=PLUGIN_NAME, level=critical)
 
 
 class ThemeUtils:
-    """Wspólne dla okien wtyczki (panel, okno wyboru warstw, okno wyboru branży QGIS Feed):
-    motyw jasny/ciemny i logo."""
+    """
+    Wspólne dla okien wtyczki (panel, okno
+    wyboru warstw, okno wyboru branży QGIS Feed):
+    motyw jasny/ciemny i logo.
+    """
 
     PLUGIN_DIR = os.path.dirname(__file__)
 
     @staticmethod
     def isDarkTheme():
         """Ciemny motyw QGIS (np. Night Mapping) albo ciemna paleta systemu."""
-        name = ''
+        name = ""
         try:
-            theme_name = (QgsApplication.themeName() or '').lower()
+            theme_name = (QgsApplication.themeName() or "").lower()
             if theme_name:
                 name = theme_name
         except AttributeError as e:
-            MessageUtils.pushLogCritical(f"Atrybut motywu jest niedostępny (AttributeError): {e}")
+            MessageUtils.pushLogCritical(
+                f"Atrybut motywu jest niedostępny (AttributeError): {e}"
+            )
         except RuntimeError as e:
-            MessageUtils.pushLogCritical(f"Aplikacja QGIS nie jest w pełni zainicjalizowana (RuntimeError): {e}")
+            MessageUtils.pushLogCritical(
+                "Aplikacja QGIS nie jest w pełni zainicjalizowana "
+                f"(RuntimeError): {e}"
+            )
         except TypeError as e:
-            MessageUtils.pushLogCritical(f"Nieoczekiwany typ danych przy pobieraniu motywu (TypeError): {e}")
+            MessageUtils.pushLogCritical(
+                "Nieoczekiwany typ danych przy pobieraniu motywu "
+                f"(TypeError): {e}"
+            )
         except Exception as e:
             MessageUtils.pushLogCritical(f"Nieoczekiwany błąd: {e}")
 
-        if 'night' in name or 'dark' in name:
+        if "night" in name or "dark" in name:
             return True
-        return QgsApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+        return (
+            QgsApplication.palette()
+            .color(QPalette.ColorRole.Window)
+            .lightness()
+            < 128
+        )
 
     @staticmethod
     def repolishAll(window):
-        """Pełne przeliczenie stylu okna i wszystkich jego widgetów (po zmianie właściwości "theme")."""
+        """
+        Pełne przeliczenie stylu okna i wszystkich jego
+        widgetów (po zmianie właściwości "theme").
+        """
         for widget in [window] + window.findChildren(QWidget):
             widget.style().unpolish(widget)
             widget.style().polish(widget)
@@ -359,12 +387,17 @@ class ThemeUtils:
 
     @staticmethod
     def setLogo(label, filename, height):
-        """Wstawia logo z images/ do etykiety, w skali ekranu (bez rozpikselowania przy 125-150%)."""
-        pix = QPixmap(os.path.join(ThemeUtils.PLUGIN_DIR, 'images', filename))
+        """
+        Wstawia logo z images/ do etykiety, w skali
+        ekranu (bez rozpikselowania przy 125-150%).
+        """
+        pix = QPixmap(os.path.join(ThemeUtils.PLUGIN_DIR, "images", filename))
         if pix.isNull():
             return
         dpr = label.devicePixelRatioF()
-        pix = pix.scaledToHeight(int(height * dpr), Qt.TransformationMode.SmoothTransformation)
+        pix = pix.scaledToHeight(
+            int(height * dpr), Qt.TransformationMode.SmoothTransformation
+        )
         pix.setDevicePixelRatio(dpr)
         label.setScaledContents(False)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -373,17 +406,17 @@ class ThemeUtils:
 
 class LegacySslAdapter(requests.adapters.HTTPAdapter):
     """Adapter dopuszczający stare połączenia SSL"""
+
     def init_poolmanager(self, *args, **kwargs):
         ctx = create_urllib3_context()
         ctx.options |= 0x4  # ssl.OP_LEGACY_SERVER_CONNECT
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        kwargs['ssl_context'] = ctx
+        kwargs["ssl_context"] = ctx
         return super().init_poolmanager(*args, **kwargs)
 
 
 class NetworkUtils:
-
     def __init__(self):
         self.manager = QNetworkAccessManager()
         self.manager.setProxy(QgsNetworkAccessManager.instance().proxy())
@@ -397,8 +430,8 @@ class NetworkUtils:
         error_code = reply.error()
         error_str = reply.errorString()
 
-        status_attr = self._getAttributeEnum(NETWORK_ATTRS['HTTP_STATUS'])
-        reason_attr = self._getAttributeEnum(NETWORK_ATTRS['HTTP_REASON'])
+        status_attr = self._getAttributeEnum(NETWORK_ATTRS["HTTP_STATUS"])
+        reason_attr = self._getAttributeEnum(NETWORK_ATTRS["HTTP_REASON"])
         timeout_err = self._getErrorEnum(ERR_TIMEOUT)
 
         http_status = reply.attribute(status_attr)
@@ -420,7 +453,7 @@ class NetworkUtils:
     def _getAttributeEnum(self, attr_name):
         """Pobiera atrybut QNetworkRequest"""
         if VersionUtils.isCompatibleQtVersion(QT_VERSION_STR, 6):
-            if hasattr(QNetworkRequest, 'Attribute'):
+            if hasattr(QNetworkRequest, "Attribute"):
                 val = getattr(QNetworkRequest.Attribute, attr_name, None)
                 if val is not None:
                     return val
@@ -429,7 +462,7 @@ class NetworkUtils:
     def _getErrorEnum(self, attr_name):
         """Pobiera kod błędu QNetworkReply"""
         if VersionUtils.isCompatibleQtVersion(QT_VERSION_STR, 6):
-            if hasattr(QNetworkReply, 'NetworkError'):
+            if hasattr(QNetworkReply, "NetworkError"):
                 val = getattr(QNetworkReply.NetworkError, attr_name, None)
                 if val is not None:
                     return val
@@ -437,13 +470,19 @@ class NetworkUtils:
 
     def _setAttributes(self, request, timeout_ms):
         """Ustawia atrybuty zapytania"""
-        redirect_attr = self._getAttributeEnum(NETWORK_ATTRS['REDIRECT'])
+        redirect_attr = self._getAttributeEnum(NETWORK_ATTRS["REDIRECT"])
         if redirect_attr is not None:
-            redirect_policy_class = getattr(QNetworkRequest, REDIRECT_POLICY_NAME, QNetworkRequest)
-            redirect_policy = getattr(redirect_policy_class, REDIRECT_POLICY_NO_LESS_SAFE, DEFAULT_REDIRECT_POLICY)
+            redirect_policy_class = getattr(
+                QNetworkRequest, REDIRECT_POLICY_NAME, QNetworkRequest
+            )
+            redirect_policy = getattr(
+                redirect_policy_class,
+                REDIRECT_POLICY_NO_LESS_SAFE,
+                DEFAULT_REDIRECT_POLICY,
+            )
             request.setAttribute(redirect_attr, redirect_policy)
 
-        timeout_attr = self._getAttributeEnum(NETWORK_ATTRS['TIMEOUT'])
+        timeout_attr = self._getAttributeEnum(NETWORK_ATTRS["TIMEOUT"])
         if timeout_attr is not None:
             request.setAttribute(timeout_attr, timeout_ms)
 
@@ -463,7 +502,9 @@ class NetworkUtils:
         reply_content = blocking_request.reply()
 
         # Fallback: każda nieudana próba Qt skutkuje próbą przez requests
-        no_error = QtCompat.getEnum(QgsBlockingNetworkRequest, 'ErrorCode', 'NoError')
+        no_error = QtCompat.getEnum(
+            QgsBlockingNetworkRequest, "ErrorCode", "NoError"
+        )
         if error_code != no_error:
             return self._fetchContentWithRequests(url, params, timeout_ms)
 
@@ -497,22 +538,26 @@ class NetworkUtils:
         event_loop = QEventLoop()
         reply = self.manager.get(request)
         try:
-            with open(dest_path, 'wb') as f:
-                reply.readyRead.connect(partial(self._handleReadyRead, reply, f))
+            with open(dest_path, "wb") as f:
+                reply.readyRead.connect(
+                    partial(self._handleReadyRead, reply, f)
+                )
                 reply.finished.connect(event_loop.quit)
 
                 self._loopForCancel(obj, reply, event_loop)
 
                 if reply.bytesAvailable() > 0:
                     f.write(reply.readAll().data())
-        except IOError as e:
+        except OSError as e:
             return False, MSG_FILE_WRITE_ERROR.format(str(e))
 
         status, message = self._finilizeDownload(reply, url)
 
         # Fallback: każda nieudana próba Qt skutkuje próbą przez requests
         if not status:
-            return self._downloadFileWithRequests(url, dest_path, obj, timeout_ms)
+            return self._downloadFileWithRequests(
+                url, dest_path, obj, timeout_ms
+            )
 
         return status, message
 
@@ -522,7 +567,9 @@ class NetworkUtils:
 
     def _loopForCancel(self, obj, reply, event_loop):
         cancel_timer = QTimer()
-        cancel_timer.timeout.connect(lambda: reply.abort() if (obj and obj.isCanceled()) else None)
+        cancel_timer.timeout.connect(
+            lambda: reply.abort() if (obj and obj.isCanceled()) else None
+        )
         cancel_timer.start(CANCEL_CHECK_MS)
 
         event_loop.exec()
@@ -546,35 +593,45 @@ class NetworkUtils:
     # Fallback do requests
 
     def _getSessionWithLegacySsl(self):
-        """Tworzy sesję requests dopuszczającą stare połączenia SSL (legacy renegotiation)"""
+        """
+        Tworzy sesję requests dopuszczającą stare
+        połączenia SSL (legacy renegotiation)
+        """
         session = requests.Session()
         session.mount("https://", LegacySslAdapter())
 
-        session.headers.update({
-            "User-Agent": USER_AGENT_HEADER,
-            "Connection": CONNECTION_HEADER,
-        })
+        session.headers.update(
+            {
+                "User-Agent": USER_AGENT_HEADER,
+                "Connection": CONNECTION_HEADER,
+            }
+        )
 
         # Przekazanie proxy z QGIS
         proxy = self.manager.proxy()
         if proxy.hostName():
             proxy_url = (
-                f"http://{proxy.user()}:{proxy.password()}@{proxy.hostName()}:{proxy.port()}"
-                if proxy.user() else f"http://{proxy.hostName()}:{proxy.port()}"
+                f"http://{proxy.user()}:{proxy.password()}"
+                f"@{proxy.hostName()}:{proxy.port()}"
+                if proxy.user()
+                else f"http://{proxy.hostName()}:{proxy.port()}"
             )
             session.proxies = {"http": proxy_url, "https": proxy_url}
 
         return session
 
-    def _downloadFileWithRequests(self, url, dest_path, obj=None, timeout_ms=TIMEOUT_MS):
+    def _downloadFileWithRequests(
+        self, url, dest_path, obj=None, timeout_ms=TIMEOUT_MS
+    ):
         try:
-            response = self._requestsGet(url, timeout_ms=timeout_ms, stream=True)
+            response = self._requestsGet(
+                url, timeout_ms=timeout_ms, stream=True
+            )
 
             response.raise_for_status()
 
-            with open(dest_path, 'wb') as f:
+            with open(dest_path, "wb") as f:
                 for chunk in response.iter_content(8192):
-
                     if obj and obj.isCanceled():
                         return False, MSG_DOWNLOAD_CANCELED
 
@@ -586,9 +643,13 @@ class NetworkUtils:
         except Exception as e:
             return self._handleRequestsError(e)
 
-    def _fetchContentWithRequests(self, url, params=None, timeout_ms=TIMEOUT_MS):
+    def _fetchContentWithRequests(
+        self, url, params=None, timeout_ms=TIMEOUT_MS
+    ):
         try:
-            response = self._requestsGet(url, params=params, timeout_ms=timeout_ms)
+            response = self._requestsGet(
+                url, params=params, timeout_ms=timeout_ms
+            )
 
             response.raise_for_status()
             return True, response.text
@@ -596,16 +657,14 @@ class NetworkUtils:
         except Exception as e:
             return self._handleRequestsError(e)
 
-    def _requestsGet(self, url, params=None, timeout_ms=TIMEOUT_MS, stream=False):
+    def _requestsGet(
+        self, url, params=None, timeout_ms=TIMEOUT_MS, stream=False
+    ):
         timeout_s = timeout_ms / 1000.0
         session = self._getSessionWithLegacySsl()
 
         response = session.get(
-            url,
-            params=params,
-            timeout=timeout_s,
-            stream=stream,
-            verify=False
+            url, params=params, timeout=timeout_s, stream=stream, verify=False
         )
 
         return response
@@ -616,18 +675,18 @@ class NetworkUtils:
             return False, "Timeout (requests)"
 
         if isinstance(e, requests.exceptions.SSLError):
-            return False, f"Błąd SSL: {str(e)}"
+            return False, f"Błąd SSL: {e!s}"
 
         if isinstance(e, requests.exceptions.ConnectionError):
-            return False, f"Błąd połączenia: {str(e)}"
+            return False, f"Błąd połączenia: {e!s}"
 
         if isinstance(e, requests.exceptions.ChunkedEncodingError):
-            return False, f"Przerwane pobieranie: {str(e)}"
+            return False, f"Przerwane pobieranie: {e!s}"
 
         if isinstance(e, OSError):
-            return False, f"Błąd systemu plików: {str(e)}"
+            return False, f"Błąd systemu plików: {e!s}"
 
-        return False, f"Nieoczekiwany błąd requests: {str(e)}"
+        return False, f"Nieoczekiwany błąd requests: {e!s}"
 
 
 class ServiceAPI:
@@ -642,23 +701,27 @@ class ServiceAPI:
         attempt = 0
         while attempt <= MAX_ATTEMPTS:
             attempt += 1
-            is_success, result = self.network_utils.fetchContent(url, params=params, timeout_ms=TIMEOUT_MS * 2)
+            is_success, result = self.network_utils.fetchContent(
+                url, params=params, timeout_ms=TIMEOUT_MS * 2
+            )
             if is_success:
                 return True, result
             time.sleep(2)
         return False, "Nieudana próba połączenia"
 
     def checkServicesConnection(self, connections_check: dict):
-        # Próba połączenia z adresami po kolei. Zwraca komunikat pierwszego niedostępnego adresu.
+        # Próba połączenia z adresami po kolei.
+        # Zwraca komunikat pierwszego niedostępnego adresu.
         for url, message in connections_check.items():
-            is_success, _ = self.network_utils.fetchContent(url, timeout_ms=TIMEOUT_MS)
+            is_success, _ = self.network_utils.fetchContent(
+                url, timeout_ms=TIMEOUT_MS
+            )
             if not is_success:
                 return message
         return None
 
 
 class VersionUtils:
-
     @staticmethod
     def isCompatibleQtVersion(cur_version, tar_version):
         return cur_version.startswith(QT_VER[tar_version])
