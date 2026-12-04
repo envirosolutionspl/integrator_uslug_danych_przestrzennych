@@ -1,60 +1,61 @@
-REST_API_BASE_URL = 'https://rest.envirosolutions.pl/integrator'
-REST_API_CONNECTION_CHECK_URL = 'https://rest.envirosolutions.pl/integrator/docs'
-REST_ENDPOINT_COUNTRY = '/get-services-urls'
-RESULT_SERVICE_TAG = 'Service'
+REST_API_BASE_URL = "https://rest.envirosolutions.pl/integrator"
+REST_API_CONNECTION_CHECK_URL = (
+    "https://rest.envirosolutions.pl/integrator/docs"
+)
+REST_ENDPOINT_COUNTRY = "/get-services-urls"
+RESULT_SERVICE_TAG = "Service"
 
 ENCODING_SYSTEM = "utf-8"
 
-FEED_URL = 'https://qgisfeed.envirosolutions.pl/'
-INDUSTRIES_URL = 'https://qgisfeed.envirosolutions.pl/api/v1/industries/'
+FEED_URL = "https://qgisfeed.envirosolutions.pl/"
+INDUSTRIES_URL = "https://qgisfeed.envirosolutions.pl/api/v1/industries/"
 INDUSTRIES_TIMEOUT_MS = 3000
 
-# Klucze QgsSettings wspólne dla wszystkich wtyczek EnviroSolutions w profilu QGIS
-FEED_KEY_USER_ID = 'anonymous_user_id'
-FEED_KEY_INDUSTRY = 'selected_industry'
-FEED_APP_PROPERTY_DIALOG_HANDLED = 'envirosolutions_industry_dialog_handled'
+# Klucze QgsSettings wspólne dla wszystkich
+# wtyczek EnviroSolutions w profilu QGIS
+FEED_KEY_USER_ID = "anonymous_user_id"
+FEED_KEY_INDUSTRY = "selected_industry"
+FEED_APP_PROPERTY_DIALOG_HANDLED = "envirosolutions_industry_dialog_handled"
 
-HOME_LINK = 'https://envirosolutions.pl/wtyczki-qgis/integrator-uslug-danych-przestrzennych/'
+HOME_LINK = "https://envirosolutions.pl/"
+PLUGIN_PAGE = "wtyczki-qgis/integrator-uslug-danych-przestrzennych/"
 
-FOOTER_LINK_COLORS = {'light': '#4a5250', 'dark': '#b8c0bc'}
+FOOTER_LINK_COLORS = {"light": "#4a5250", "dark": "#b8c0bc"}
 
 # Logo w stopce zależne od motywu (pliki w images/).
-FOOTER_LOGOS = {'light': 'es_logo_h.png', 'dark': 'es_logo_white.png'}
+FOOTER_LOGOS = {"light": "es_logo_h.png", "dark": "es_logo_white.png"}
 
-# Szerokość panelu przy pierwszym zadokowaniu (px) i jej limit jako część szerokości okna QGIS.
+# Szerokość panelu przy pierwszym zadokowaniu (px) i
+# jej limit jako część szerokości okna QGIS.
 DOCK_START_WIDTH = 700
 DOCK_START_MAX_RATIO = 0.45
 
 RADIOBUTTONS_SERVICES = [
-    'wms_rdbtn',
-    'wmts_rdbtn',
-    'wcs_rdbtn',
-    'wfs_rdbtn',
+    "wms_rdbtn",
+    "wmts_rdbtn",
+    "wcs_rdbtn",
+    "wfs_rdbtn",
 ]
 
 SERVICES_NAMESPACES = {
-    'WCS': {
-        'wcs': 'http://www.opengis.net/wcs/2.0',
-        'ows': 'http://www.opengis.net/ows/2.0'
+    "WCS": {
+        "wcs": "http://www.opengis.net/wcs/2.0",
+        "ows": "http://www.opengis.net/ows/2.0",
     },
-    'WFS': {
-        'wfs': 'http://www.opengis.net/wfs/2.0',
-        'ows': 'http://www.opengis.net/ows/1.1'
+    "WFS": {
+        "wfs": "http://www.opengis.net/wfs/2.0",
+        "ows": "http://www.opengis.net/ows/1.1",
     },
-    'WMS': {
-        'wms': 'http://www.opengis.net/wms'
-    },
-    'WMTS': {
-        'wmts': 'http://www.opengis.net/wmts/1.0',
-        'ows': 'http://www.opengis.net/ows/1.1'
+    "WMS": {"wms": "http://www.opengis.net/wms"},
+    "WMTS": {
+        "wmts": "http://www.opengis.net/wmts/1.0",
+        "ows": "http://www.opengis.net/ows/1.1",
     },
 }
 # =============================
 # Parametry do klasy VersionUtils
 # wersja Qt6
-QT_VER = {
-    6: "6."
-}
+QT_VER = {6: "6."}
 
 # =============================
 # Parametry do klasy NetworkUtils
@@ -69,23 +70,23 @@ HTTP_ERROR_THRESHOLD = 400
 
 # Nazwy atrybutów
 NETWORK_ATTRS = {
-    'HTTP_STATUS': 'HttpStatusCodeAttribute',
-    'HTTP_REASON': 'HttpReasonPhraseAttribute',
-    'REDIRECT': 'RedirectPolicyAttribute',
-    'TIMEOUT': 'TimeoutAttribute'
+    "HTTP_STATUS": "HttpStatusCodeAttribute",
+    "HTTP_REASON": "HttpReasonPhraseAttribute",
+    "REDIRECT": "RedirectPolicyAttribute",
+    "TIMEOUT": "TimeoutAttribute",
 }
 
 # RedirectPolicy
-REDIRECT_POLICY_NAME = 'RedirectPolicy'
-REDIRECT_POLICY_NO_LESS_SAFE = 'NoLessSafeRedirectPolicy'
+REDIRECT_POLICY_NAME = "RedirectPolicy"
+REDIRECT_POLICY_NO_LESS_SAFE = "NoLessSafeRedirectPolicy"
 DEFAULT_REDIRECT_POLICY = 1
 
 # Wartości błędów i statusów
-ERR_TIMEOUT = 'TimeoutError'
-ERR_NONE = 'NoError'
-ERR_CANCELED = 'OperationCanceledError'
-STATUS_SUCCESS = 'brak_bledow'
-STATUS_CANCELED = 'anulowano'
+ERR_TIMEOUT = "TimeoutError"
+ERR_NONE = "NoError"
+ERR_CANCELED = "OperationCanceledError"
+STATUS_SUCCESS = "brak_bledow"
+STATUS_CANCELED = "anulowano"
 
 # Komunikaty sieciowe
 MSG_DOWNLOAD_CANCELED = "Pobieranie zostało anulowane."
@@ -97,8 +98,13 @@ MSG_FILE_WRITE_ERROR = "Błąd zapisu do pliku: {}"
 MSG_JSON_DECODE_ERROR = "Błąd JSON: {}"
 
 MSG_NO_CONNECTION = "Brak połączenia z internetem."
-MSG_SERVICES_UNAVAILABLE = "Usługi EnviroSolutions są chwilowo niedostępne. Przepraszamy za utrudnienia."
-MSG_GUGIK_SERVICES_UNAVAILABLE = "Usługi GUGiK są chwilowo niedostępne. Przepraszamy za utrudnienia."
+MSG_SERVICES_UNAVAILABLE = (
+    "Usługi EnviroSolutions są chwilowo niedostępne. "
+    "Przepraszamy za utrudnienia."
+)
+MSG_GUGIK_SERVICES_UNAVAILABLE = (
+    "Usługi GUGiK są chwilowo niedostępne. Przepraszamy za utrudnienia."
+)
 EZIUDP_BASE_URL = "https://integracja.gugik.gov.pl/eziudp/index.php"
 INTERNET_CHECK_URL = "https://www.google.com"
 
@@ -124,19 +130,17 @@ SERVICE_TYPES = (
 SERVICES_REQUEST_TIMEOUT_SECONDS = 10
 
 SERVICES_NAMESPACES = {
-    'WCS': {
-        'wcs': 'http://www.opengis.net/wcs/2.0',
-        'ows': 'http://www.opengis.net/ows/2.0'
+    "WCS": {
+        "wcs": "http://www.opengis.net/wcs/2.0",
+        "ows": "http://www.opengis.net/ows/2.0",
     },
-    'WFS': {
-        'wfs': 'http://www.opengis.net/wfs/2.0',
-        'ows': 'http://www.opengis.net/ows/1.1'
+    "WFS": {
+        "wfs": "http://www.opengis.net/wfs/2.0",
+        "ows": "http://www.opengis.net/ows/1.1",
     },
-    'WMS': {
-        'wms': 'http://www.opengis.net/wms'
-    },
-    'WMTS': {
-        'wmts': 'http://www.opengis.net/wmts/1.0',
-        'ows': 'http://www.opengis.net/ows/1.1'
+    "WMS": {"wms": "http://www.opengis.net/wms"},
+    "WMTS": {
+        "wmts": "http://www.opengis.net/wmts/1.0",
+        "ows": "http://www.opengis.net/ows/1.1",
     },
 }
