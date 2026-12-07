@@ -1,14 +1,12 @@
 REST_API_BASE_URL = "https://rest.envirosolutions.pl/integrator"
-REST_API_CONNECTION_CHECK_URL = (
-    "https://rest.envirosolutions.pl/integrator/docs"
-)
+REST_API_CONNECTION_CHECK_URL = f"{REST_API_BASE_URL}/docs"
 REST_ENDPOINT_COUNTRY = "/get-services-urls"
 RESULT_SERVICE_TAG = "Service"
 
 ENCODING_SYSTEM = "utf-8"
 
 FEED_URL = "https://qgisfeed.envirosolutions.pl/"
-INDUSTRIES_URL = "https://qgisfeed.envirosolutions.pl/api/v1/industries/"
+INDUSTRIES_URL = f"{FEED_URL}api/v1/industries/"
 INDUSTRIES_TIMEOUT_MS = 3000
 
 # Klucze QgsSettings wspólne dla wszystkich
