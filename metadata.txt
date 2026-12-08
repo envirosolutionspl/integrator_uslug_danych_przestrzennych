@@ -36,6 +36,7 @@ hasProcessingProvider=no
 changelog=
   Wersja 2.1.1
   * Poprawa jakości kodu - flake8
+  * Usunięcie możliwości edycji tabeli
 
 #  Wersja 2.1.0
 #  * Zautomatyzowanie procesu publikacji wtyczek w repozytorium QGIS

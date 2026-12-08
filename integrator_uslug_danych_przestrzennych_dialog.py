@@ -149,7 +149,12 @@ class IntegratorUslugPrzestrzennychDialog(QtWidgets.QDockWidget, FORM_CLASS):
         self.services_table.setSortingEnabled(True)
         self.services_table.setSelectionBehavior(
             self.qt_compat.getEnum(
-                QTableView, "SelectionBehavior", "SelectRows"
+               QTableView, "SelectionBehavior", "SelectRows"
+            )
+        )
+        self.services_table.setEditTriggers(
+            self.qt_compat.getEnum(
+                QTableView, "EditTrigger", "NoEditTriggers"
             )
         )
         self.services_table.setSelectionMode(
